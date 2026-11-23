@@ -43,8 +43,7 @@ window.__ModuleLoader__.load({
     }
 
     // ---- TopBar（顶部栏，内联）----
-    function TopBar({ onToggleLink }) {
-      const linkOn = false; // 阶段 1 占位，固定关闭，仅视觉反馈
+    function TopBar({ linkOn, onToggleLink }) {
       return h(
         "div",
         {
@@ -57,7 +56,7 @@ window.__ModuleLoader__.load({
           },
         },
         [
-          // 联动开关（占位，阶段 1 仅视觉反馈）
+          // 联动开关（7.1 阶段：可切换开/关，仅视觉反馈，不做实际高亮跳转）
           h(
             "span",
             {
@@ -853,6 +852,7 @@ window.__ModuleLoader__.load({
       const [selectedProjectId, setSelectedProjectId] = useState(null);
       const [activeTab, setActiveTab] = useState("project");
       const [chapter, setChapter] = useState("第 1 章");
+      const [linkOn, setLinkOn] = useState(false);
       // 4.1 阶段：章节 Mock 数据（Host chapters API 待补齐后切换到真实接口）
       const [chapters, setChapters] = useState([
         {
@@ -1001,9 +1001,8 @@ window.__ModuleLoader__.load({
         },
         [
           h(TopBar, {
-            onToggleLink: () => {
-              // 阶段 1 占位：仅视觉反馈
-            },
+            linkOn,
+            onToggleLink: (next) => setLinkOn(next),
           }),
           h(
             "div",
