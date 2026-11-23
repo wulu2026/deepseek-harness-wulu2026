@@ -58,8 +58,8 @@
 
 ## 4. 下一步（按优先级）
 
-1. **客户端模块化重构**：按 `05-TECH-IMPLEMENTATION.md` §4.2 把 `client.js` 拆分为入口工厂 + `client.studiopanel.js` 包内动态 chunk（自包含 TopBar / LeftPanel / RightBoard / StudioPanel 及 API 封装），`client.js` 只做组件拼装与槽位注册。包内动态 chunk 使用包根 `client.studiopanel.js` 命名并通过 `require.async()` 加载（ADR-022）。
-2. **阶段 1 UI 扩展实现**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.2（StudioPanel 顶部栏 + 左右两列布局，章节切换器位于右侧故事板顶部）已完成；下一步按顺序实现项目列表行完整化（类型标签、一句话梗概、创建/修改时间、悬停/选中）→ 新建项目弹窗 → 资产网格 → 分镜脚本表格 → 顶部栏/联动开关占位 → 智能体建议条占位，UI 壳先于 Host API 绑定，章节/镜头/资产先用本地 Mock 数据。
+1. **客户端模块化重构**：按 `05-TECH-IMPLEMENTATION.md` §4.2 把 `client.js` 拆分为入口工厂 + `client.studiopanel.js` 包内动态 chunk（自包含 TopBar / LeftPanel / RightBoard / StudioPanel 及 API 封装），`client.js` 只做组件拼装与槽位注册。包内动态 chunk 使用包根 `client.studiopanel.js` 命名并通过 `require.async()` 加载（ADR-022）。（已完成）
+2. **阶段 1 UI 扩展实现**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.1—8.1 均已完成（顶部栏/左右两列布局、项目列表行完整化、新建项目弹窗+提交接口、资产网格卡片、故事大纲/剧情摘要、世界观与人物设定、分镜脚本表格、联动开关交互、底部智能体建议条），UI 壳先于 Host API 绑定，章节/镜头/资产先用本地 Mock 数据。（已完成）
 3. **S3 智能体预设可用性技术验证**（阻塞智能体感知 `capture.*` 工具）。
 4. **S4 作业服务技术验证**（阻塞长生成进度）。
 5. **S5 媒体提供商技术验证**（可与阶段 1 并行，但先做探测）。
@@ -120,6 +120,7 @@
 - 2026-11-21：文档布局描述修正：页面顶部仅保留联动开关；项目/资产切换位于左侧区域上方；章节切换器位于右侧故事板顶部。同步修正 `03-UI-DESIGN.md` §5.1、`02-PRODUCT-DESIGN.md` §4.1。
 - 2026-11-21：修复 `client.js` 中右侧 Tab 类型注销器误改为直接传 disposer，导致 Tab 类型注册后立即被注销，点击入口报 `no tab type is registered as "capture"`；已回退为工厂函数 `ctx.effect(() => dispose, "capture:sidebar-tab-type")`，记录到 `08-OPEN-QUESTIONS.md` "已知问题修复记录" 第 9 条，ADR-016。
 - 2026-11-21：修复 `client.studiopanel.js` 中 `StudioPanel` 数据获取缺少卸载标志，沿用 `CapturePanel` 的 `active` 模式，避免在已卸载组件上调用 `setState`；记录到 `08-OPEN-QUESTIONS.md` "已知问题修复记录" 第 10 条，ADR-016。
+- 2026-11-23：阶段 1 客户端 UI 扩展全部子任务（1.1—8.1）已完成，子任务 9.1 全流程串联验证已通过（desktop profile 已安装，左侧 Capture 图标打开右侧侧边栏，项目列表 + 新建项目弹窗正常，无控制台报错）；更新 `05-TECH-IMPLEMENTATION.md` §4.1 所有子任务状态为已完成，更新本文档 §4 下一步。
 
 ---
 
