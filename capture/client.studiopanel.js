@@ -1059,6 +1059,37 @@ window.__ModuleLoader__.load({
               ),
             ],
           ),
+          // 底部智能体建议条（8.1 阶段：可折叠，阶段 1 不可交互占位）
+          h(
+            "div",
+            {
+              style: {
+                padding: "10px 12px",
+                borderTop: "1px solid var(--dsw-alias-stroke-muted, #e5e5e5)",
+                background: "var(--dsw-alias-bg-layer-raised, #f5f5f5)",
+              },
+            },
+            [
+              h(
+                "div",
+                {
+                  style: {
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    marginBottom: "6px",
+                    cursor: "pointer",
+                  },
+                  onClick: () => {},
+                },
+                [
+                  h("span", { style: { fontSize: 12, fontWeight: 600, color: "var(--dsw-alias-fg-default, #111)" } }, "智能体建议"),
+                  h("span", { style: { fontSize: 11, color: "var(--dsw-alias-fg-muted, #888)" } }, "（暂不可交互）"),
+                ],
+              ),
+              h("p", { style: { margin: 0, fontSize: 13, color: "var(--dsw-alias-fg-muted, #888)" } }, "暂无智能体建议。"),
+            ],
+          ),
         ],
       );
     }
