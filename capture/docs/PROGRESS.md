@@ -59,12 +59,12 @@
 ## 4. 下一步（按优先级）
 
 1. **客户端模块化重构**：按 `05-TECH-IMPLEMENTATION.md` §4.2 把 `client.js` 拆分为入口工厂 + `client.studiopanel.js` 包内动态 chunk（自包含 TopBar / LeftPanel / RightBoard / StudioPanel 及 API 封装），`client.js` 只做组件拼装与槽位注册。包内动态 chunk 使用包根 `client.studiopanel.js` 命名并通过 `require.async()` 加载（ADR-022）。（已完成）
-2. **阶段 1 UI 扩展实现**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.1—8.1 均已完成（顶部栏/左右两列布局、项目列表行完整化、新建项目弹窗+提交接口、资产网格卡片、故事大纲/剧情摘要、世界观与人物设定、分镜脚本表格、联动开关交互、底部智能体建议条），UI 壳先于 Host API 绑定，章节/镜头/资产先用本地 Mock 数据。（已完成）
+2. **阶段 1 UI 扩展实现（MVP：项目 → 节拍表 → 导出）**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.1—8.1 均已完成；子任务 4.2（节拍表 UI：左侧节拍列表 + 右侧节拍详情）和 9.1（导出 Markdown：左侧项目列表“导出”按钮）待实现，UI 壳先于 Host API 绑定，章节/镜头/资产先用本地 Mock 数据。（部分完成）
 3. **S3 智能体预设可用性技术验证**（阻塞智能体感知 `capture.*` 工具）。
 4. **S4 作业服务技术验证**（阻塞长生成进度）。
 5. **S5 媒体提供商技术验证**（可与阶段 1 并行，但先做探测）。
-6. **阶段 1 Host 扩展实现**：章节/镜头/资产 CRUD 工具 + 对应路由；随后把 UI Mock 数据切换为同源 `fetch` 调用。
-7. **ADR 锁定**（001—014 已列，012 已由 S2/Q4 确认；新增 016—021 已锁定）。
+6. **阶段 1 Host 扩展实现**：节拍 CRUD 工具 + `/api/capture/beats` 路由、导出路由；随后把 UI Mock 数据切换为同源 `fetch` 调用。
+7. **ADR 锁定**（001—014 已列，012 已由 S2/Q4 确认；新增 016—023 已锁定）。
 8. **宿主/客户端冒烟 + 兼容性检查**（`tests/` 三个脚本尚未创建）。
 9. **首次安装 + 在 DSH Web 中验证能力**（已通过，见 §2 末）。
 
@@ -121,6 +121,11 @@
 - 2026-11-21：修复 `client.js` 中右侧 Tab 类型注销器误改为直接传 disposer，导致 Tab 类型注册后立即被注销，点击入口报 `no tab type is registered as "capture"`；已回退为工厂函数 `ctx.effect(() => dispose, "capture:sidebar-tab-type")`，记录到 `08-OPEN-QUESTIONS.md` "已知问题修复记录" 第 9 条，ADR-016。
 - 2026-11-21：修复 `client.studiopanel.js` 中 `StudioPanel` 数据获取缺少卸载标志，沿用 `CapturePanel` 的 `active` 模式，避免在已卸载组件上调用 `setState`；记录到 `08-OPEN-QUESTIONS.md` "已知问题修复记录" 第 10 条，ADR-016。
 - 2026-11-23：阶段 1 客户端 UI 扩展全部子任务（1.1—8.1）已完成，子任务 9.1 全流程串联验证已通过（desktop profile 已安装，左侧 Capture 图标打开右侧侧边栏，项目列表 + 新建项目弹窗正常，无控制台报错）；更新 `05-TECH-IMPLEMENTATION.md` §4.1 所有子任务状态为已完成，更新本文档 §4 下一步。
+- 2026-11-25：阶段 1 MVP 调整为“项目 → 节拍表 → 导出”扁平结构：
+  - 新增 ADR-023：Project → Beat[] 扁平结构，chapterId 可选预留，章不强制分章。
+  - Capture工作室右侧故事板顶部章节选择器隐藏；左侧顶部“项目/资产”切换器 + 通用“新建”图标按钮。
+  - 新增子任务 4.2（节拍表 UI）和 9.1（导出 Markdown，左侧项目列表“导出”按钮）。
+  - 更新 `04-TECH-ARCHITECTURE.md` §6.1/§6.2、`05-TECH-IMPLEMENTATION.md` §4.1、`02-PRODUCT-DESIGN.md` §2-§5、`03-UI-DESIGN.md` §5.1-§5.5、`07-DECISIONS.md` ADR-023。
 
 ---
 

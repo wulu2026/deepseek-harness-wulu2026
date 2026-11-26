@@ -159,3 +159,16 @@
 - 背景：把 TopBar 从入口内联拆出后，`require("./client/components/TopBar.chunk.js")` 和目录式异步路径会让客户端工厂抛异常，使侧栏入口等注册失效。
 - 决策：包内动态 chunk 放在包根，按 `client.<name>.js` 命名；入口 `factory(require)` 保持同步，由组件 `React.lazy` 调用 `require.async("./client.<name>.js")`；chunk 注册声明 `id: "@local/capture"` 与 `chunk: "client.<name>.js"`。同步相对依赖、目录式 chunk 名和异步入口 factory 均不受模块系统支持。
 - 后果：新增 chunk 时必须同步更新 `package.json` 的 `exports`、`files` 和发布清单，并保留入口工厂的基础注册可用性。
+
+## ADR-023 — 阶段 1 MVP 数据结构：Project → Beat[] 扁平结构，章作为可选预留
+
+- 状态：已接受
+- 日期：2026-11-25
+- 背景：阶段 1 原计划采用 Project → Chapter → Beat 的层级结构，但短剧/漫剧创作篇幅短、节奏快，不需要“章”这一中间层。直接 Project → Beat[] 扁平结构更符合创作直觉，也能减少 UI 复杂度。
+- 决策：阶段 1 MVP 采用扁平结构 `Project → Beat[]`，Beat 直接挂在 Project 下。`chapterId` 作为 Beat 的可选预留字段，不强制分章。节拍多了以后，可在节拍表里加“按章分组”视图或新增 Chapter 实体。
+- 后果：
+  - Capture工作室右侧故事板顶部章节选择器在 MVP 中隐藏，不显示任何章节切换控件。
+  - 左侧顶部保留“项目 / 资产”切换器，增加通用“新建”图标按钮。
+  - Capture工作室右侧故事板主体按“选中项目 / 选中节拍”两种状态切换。
+  - 导出 Markdown 阶段 1 不分章节，直接列出所有节拍。
+  - 后续如需分章，可在节拍表里加“按章分组”视图或新增 Chapter 实体，不影响现有数据。

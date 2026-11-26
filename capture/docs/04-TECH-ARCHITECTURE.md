@@ -143,8 +143,9 @@ Capture 是 DeepSeek Harness (DSH) 的一个 **bundle 插件**，面向作家/�
 ### 5.4 阶段 1 UI 扩展清单（与 `05-TECH-IMPLEMENTATION.md` §4.1/§4.2 对齐）
 
 - 已完成：右侧侧边栏页面框架（key `capture`）、`sidebar.panellist` 入口、`conversation.composer.dock` 徽章。
-- 进行中：左侧区项目列表行 + 新建项目弹窗 + 提交调用 `POST /api/capture/projects`（基础控件使用 primitives 的 Button/Input/Modal）。
-- 待定：左侧区项目列表行（类型 Tag、一句话梗概、悬停/选中，子任务 2.1）、新建项目弹窗（Modal / Input / Button，子任务 2.2）、提交接口调用（子任务 2.3）、资产网格卡片（角色/场景/物品 Tab，徽章使用 primitives Tag，子任务 3.1）、故事大纲 / 剧情摘要（子任务 4.1）、世界观与人物设定（子任务 5.1）、分镜脚本表格（10 列、横向滚动、状态徽章使用 primitives Tag/StateDot，子任务 6.1）、顶部栏联动开关占位（使用 primitives Pill，子任务 7.1）、底部智能体建议条占位（子任务 8.1）。
+- 进行中：左侧区项目列表行（子任务 2.1）、左侧区顶部新建图标按钮（子任务 2.2）、新建项目提交接口（子任务 2.3）。
+- 待定：节拍表 UI（子任务 4.2：左侧节拍列表展开 + 右侧节拍详情 + 新建节拍）、导出 Markdown（子任务 9.1：左侧项目列表“导出”按钮）、全流程串联验证（子任务 9.2）。
+- 已完成（Mock 数据，Host API 待补齐）：资产网格卡片（子任务 3.1）、分镜脚本表格（子任务 6.1）、世界观与人物设定（子任务 5.1）、故事大纲/剧情摘要项目级信息（子任务 4.1）、联动开关（子任务 7.1）、底部智能体建议条（子任务 8.1）。
 - 设计细节见 `02-PRODUCT-DESIGN.md` / `03-UI-DESIGN.md`。
 
 ---
@@ -153,7 +154,8 @@ Capture 是 DeepSeek Harness (DSH) 的一个 **bundle 插件**，面向作家/�
 
 ### 6.1 存储域设计
 
-- 域名 `capture`，版本 1，表 `projects`、`chapters`、`shots`、`assets`、`generations`、`trailers`。
+- 域名 `capture`，版本 1，表 `projects`、`beats`、`chapters`、`shots`、`assets`、`generations`、`trailers`。
+  - 阶段 1 MVP：`projects`、`beats` 两表优先实现；`chapters` 表预留，阶段 1 不建立独立 UI。
 - 阶段 1 因插件包不可将 `@deepseek-ai/dsh-storage-domain` 及 `zod` 作为 pnpm 依赖（ADR-019），内联了 `defineDomain` / `domainTable` 微型构建器，并使用 passthrough schema `{ parse: (v) => v }`，让 `storageDomain.loadAll()` / `put()` 先能工作；真正的 Zod 校验留待后续阶段补上。
 - 阶段 1 仅操作 `projects` 表：`put(id, { name, genre, logline, createdAt, updatedAt })`、`entries()` 遍历。
 - 记录 ID 用 `crypto.randomUUID()`，时间戳用 `Date.now()`。
@@ -162,9 +164,14 @@ Capture 是 DeepSeek Harness (DSH) 的一个 **bundle 插件**，面向作家/�
 
 每个实体通用字段：`id`、`name`、`genre`、`logline`、`createdAt`、`updatedAt`。
 
-- `Project { id, name, genre, logline, audience?, tone?, stylePackId?, createdAt, updatedAt, chapters: [ChapterId], assets: [AssetId] }`
-- `Chapter { id, projectId, index, title, synopsis, beats[], status, text(md), wordCount }`
-- `Shot { id, projectId, chapterId?, sceneId?, order, durationSec, type, description, dialogue?, camera, transition?, audio?, sfx?, music?, assetBindings, generation?, variants? }`
+- `Project { id, name, genre, logline, audience?, tone?, stylePackId?, createdAt, updatedAt, synopsis?, worldSetting? }`
+  - 阶段 1 MVP：项目直接拥有节拍列表（Beat[]），章（Chapter）作为 `chapterId` 可选预留字段，不强制分章。
+- `Beat { id, projectId, chapterId?, index, title, summary, content?, status, createdAt, updatedAt }`
+  - 阶段 1 MVP 核心实体，节拍表的单行数据。`content` 为扩写正文，阶段 1 占位。
+- `Chapter { id, projectId, index, title, synopsis, status }`（阶段 2+ 预留）
+  - 阶段 1 不建立独立 UI，仅作为 `Beat.chapterId` 的可选指向容器。
+- `Shot { id, projectId, beatId?, sceneId?, order, durationSec, type, description, dialogue?, camera, transition?, audio?, sfx?, music?, assetBindings, generation?, variants? }`（阶段 2+）
+  - 阶段 1 不建立独立 UI，保持占位。
 - `Asset { id, projectId, kind: character|prop|location|stylePack, name, description, referenceImages: [fileRef], tags[], traits, identityLockPrompt (generated), version, createdAt, updatedAt, usedBy: [{ shotId, role }] }`
 - `Generation { id, kind, sourceShotId?, assetId?, status, progress, startedAt, finishedAt, params, outputs: [fileRef], provenance }`（阶段 2+）
 - `Trailer { id, projectId, style, durationTargetSec, beats, titleCards[], status, outputs: [mp4Ref], progress }`（阶段 3+）
