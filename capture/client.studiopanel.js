@@ -41,6 +41,19 @@ window.__ModuleLoader__.load({
       });
       return safeJson(res);
     }
+    async function fetchBeats() {
+      const res = await fetch(`${BASE}/beats`, { credentials: "same-origin" });
+      return safeJson(res);
+    }
+    async function createBeat(body) {
+      const res = await fetch(`${BASE}/beats`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+      });
+      return safeJson(res);
+    }
 
     // ---- TopBar（顶部栏，内联）----
     function TopBar({ linkOn, onToggleLink }) {
@@ -86,7 +99,7 @@ window.__ModuleLoader__.load({
     }
 
     // ---- LeftPanel（左侧区，内联）----
-    function LeftPanel({ projects, selectedProjectId, onSelectProject, activeTab, onTabChange, showCreateModal, setShowCreateModal, createForm, setCreateForm, onCreateProject }) {
+    function LeftPanel({ projects, selectedProjectId, onSelectProject, activeTab, onTabChange, showCreateModal, setShowCreateModal, createForm, setCreateForm, onCreateProject, showCreateBeatModal, setShowCreateBeatModal, createBeatForm, setCreateBeatForm, onCreateBeat, beats }) {
       const handleTabSwitch = (tab) => {
         if (typeof onTabChange === "function") onTabChange(tab);
       };
@@ -347,6 +360,17 @@ window.__ModuleLoader__.load({
               }, "资产"),
             ],
           ),
+          h(Button, {
+            onClick: () => {
+              if (activeTab === "project") {
+                setShowCreateModal(true);
+              } else {
+                setCreateAssetForm({ name: "", description: "" });
+                setShowCreateAssetModal(true);
+              }
+            },
+            variant: "primary",
+          }, "+"),
         ],
       );
 
@@ -404,16 +428,52 @@ window.__ModuleLoader__.load({
             ],
           )
         : h(
-            "ul",
-            { style: { listStyle: "none", padding: 0, margin: 0 } },
+            "div",
+            { style: { display: "flex", flexDirection: "column", gap: 0 } },
             projects.map((p) => {
               const selected = selectedProjectId === p.id;
-              return h(ProjectRow, {
-                key: p.id,
-                project: p,
-                selected,
-                onSelect: onSelectProject,
-              });
+              const projectBeats = beats.filter((b) => b.projectId === p.id);
+              return h("div", { key: p.id, style: { marginBottom: "8px" } }, [
+                h(ProjectRow, {
+                  key: p.id,
+                  project: p,
+                  selected,
+                  onSelect: onSelectProject,
+                }),
+                selectedProjectId === p.id ? h(
+                  "div",
+                  { style: { padding: "8px 12px", borderTop: "1px solid var(--dsw-alias-stroke-muted, #f0f0f0)", background: "var(--dsw-alias-bg-layer-default, #fafafa)" } },
+                  [
+                    h("div", { style: { fontSize: 12, color: "var(--dsw-alias-fg-muted, #888)", marginBottom: "6px" } }, "节拍列表"),
+                    h(
+                      "div",
+                      { style: { display: "flex", flexDirection: "column", gap: "4px" } },
+                      projectBeats.length > 0
+                        ? projectBeats.map((beat) => h("div", {
+                            key: beat.id,
+                            style: {
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "8px",
+                              padding: "6px 10px",
+                              borderRadius: "6px",
+                              background: "var(--dsw-alias-bg-surface, #fff)",
+                              cursor: "pointer",
+                            },
+                            onClick: () => setSelectedBeatId(beat.id),
+                          }, [
+                            h("span", { style: { fontSize: 12, color: "var(--dsw-alias-fg-default, #111)" } }, beat.title),
+                            h("span", { style: { fontSize: 11, color: "var(--dsw-alias-fg-muted, #888)" } }, beat.summary || ""),
+                          ]))
+                        : h("div", { style: { fontSize: 12, color: "var(--dsw-alias-fg-muted, #888)" } }, "暂无节拍"),
+                    ),
+                    h(Button, {
+                      onClick: () => setShowCreateBeatModal(true),
+                      variant: "primary",
+                    }, "+ 新建节拍"),
+                  ],
+                ) : null,
+              ]);
             }),
           );
 
@@ -423,31 +483,6 @@ window.__ModuleLoader__.load({
         [
           header,
           content,
-          // 底部按钮（按当前模式显示）
-          activeTab === "project"
-            ? h(
-                "div",
-                { style: { marginTop: "12px", display: "flex", justifyContent: "flex-end" } },
-                [
-                  h(Button, {
-                    onClick: () => setShowCreateModal(true),
-                    variant: "primary",
-                  }, "新建项目"),
-                ],
-              )
-            : h(
-                "div",
-                { style: { marginTop: "12px", display: "flex", justifyContent: "flex-end" } },
-                [
-                  h(Button, {
-                    onClick: () => {
-                      setCreateAssetForm({ name: "", description: "" });
-                      setShowCreateAssetModal(true);
-                    },
-                    variant: "primary",
-                  }, "新建资产"),
-                ],
-              ),
           // 新建项目弹窗（仅项目模式）
           activeTab === "project" && showCreateModal
             ? h(
@@ -501,6 +536,64 @@ window.__ModuleLoader__.load({
                               onCreateProject({
                                 ...createForm,
                                 name: createForm.name.trim(),
+                              });
+                            },
+                            variant: "primary",
+                          }, "保存"),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              )
+            : null,
+          // 新建节拍弹窗（仅项目模式）
+          activeTab === "project" && showCreateBeatModal
+            ? h(
+                Modal,
+                {
+                  open: true,
+                  onClose: () => setShowCreateBeatModal(false),
+                  title: "新建节拍",
+                  closeLabel: "关闭新建节拍",
+                },
+                [
+                  h(
+                    "div",
+                    { style: { display: "flex", flexDirection: "column", gap: "12px" } },
+                    [
+                      h(Input, {
+                        value: createBeatForm.title,
+                        onChange: (e) =>
+                          setCreateBeatForm({ ...createBeatForm, title: e.target.value }),
+                        placeholder: "节拍标题",
+                      }),
+                      h(Input, {
+                        value: createBeatForm.summary,
+                        onChange: (e) =>
+                          setCreateBeatForm({ ...createBeatForm, summary: e.target.value }),
+                        placeholder: "一句话摘要（可选）",
+                      }),
+                      h(
+                        "div",
+                        {
+                          style: {
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            gap: "8px",
+                            marginTop: "8px",
+                          },
+                        },
+                        [
+                          h(Button, {
+                            onClick: () => setShowCreateBeatModal(false),
+                          }, "取消"),
+                          h(Button, {
+                            onClick: () => {
+                              if (!createBeatForm.title?.trim()) return;
+                              onCreateBeat({
+                                ...createBeatForm,
+                                title: createBeatForm.title.trim(),
                               });
                             },
                             variant: "primary",
@@ -654,50 +747,7 @@ window.__ModuleLoader__.load({
         "div",
         { style: { display: "flex", flexDirection: "column", gap: "12px" } },
         [
-          // 右侧故事板顶部章节选择器
-          h(
-            "div",
-            {
-              style: {
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                paddingBottom: "8px",
-                borderBottom: "1px solid var(--dsw-alias-stroke-muted, #e5e5e5)",
-              },
-            },
-            [
-              h("span", {
-                style: {
-                  fontSize: 13,
-                  color: "var(--dsw-alias-fg-muted, #888)",
-                },
-              }, "章节："),
-              h(
-                "select",
-                {
-                  value: chapter || "第 1 章",
-                  onChange: (e) => {
-                    if (typeof onChapterChange === "function") onChapterChange(e.target.value);
-                  },
-                  style: {
-                    padding: "6px 10px",
-                    border: "1px solid var(--dsw-alias-stroke-default, #ccc)",
-                    borderRadius: "6px",
-                    fontSize: 13,
-                    color: "var(--dsw-alias-fg-default, #111)",
-                    background: "var(--dsw-alias-bg-surface, #fff)",
-                    cursor: "pointer",
-                  },
-                },
-                [
-                  h("option", { value: "第 1 章" }, "第 1 章"),
-                  h("option", { value: "第 2 章" }, "第 2 章"),
-                  h("option", { value: "第 3 章" }, "第 3 章"),
-                ],
-              ),
-            ],
-          ),
+          // 右侧故事板顶部章节选择器（阶段 1 扁平结构不强制分章，已隐藏）
           h(CollapsibleSection, { title: "故事大纲 / 剧情摘要" }, [
             // 章节标题
             h("h4", { style: { margin: "0 0 6px 0", fontSize: 13, color: "var(--dsw-alias-fg-default, #111)" } }, currentChapter?.title || chapter || "第 1 章"),
@@ -916,8 +966,38 @@ window.__ModuleLoader__.load({
           status: "review",
         },
       ]);
+      // 4.2 阶段：节拍 Mock 数据（Host beats API 待补齐后切换到真实接口）
+      const [beats, setBeats] = useState([
+        {
+          id: "beat-1",
+          projectId: "proj-1",
+          index: 1,
+          title: "节拍 1：发现遗迹",
+          summary: "主角发现神秘遗迹，踏上寻宝之旅。",
+          status: "done",
+        },
+        {
+          id: "beat-2",
+          projectId: "proj-1",
+          index: 2,
+          title: "节拍 2：地下密室",
+          summary: "主角深入遗迹内部，揭开历史真相。",
+          status: "pending",
+        },
+        {
+          id: "beat-3",
+          projectId: "proj-1",
+          index: 3,
+          title: "节拍 3：宝藏之谜",
+          summary: "主角找到最终宝藏，故事圆满结束。",
+          status: "review",
+        },
+      ]);
+      const [selectedBeatId, setSelectedBeatId] = useState(null);
       const [showCreateModal, setShowCreateModal] = useState(false);
       const [createForm, setCreateForm] = useState({ name: "", genre: "", logline: "" });
+      const [showCreateBeatModal, setShowCreateBeatModal] = useState(false);
+      const [createBeatForm, setCreateBeatForm] = useState({ title: "", summary: "" });
 
       // ---- 数据获取（带卸载标志，避免在已卸载组件上 setState）----
       // 沿用 CapturePanel 的 active 模式：异步请求完成前若组件已卸载，
@@ -952,9 +1032,25 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const fetchBeats = async () => {
+        try {
+          const result = await fetchBeatsAPI();
+          if (!activeRef.current) return;
+          if (result?.ok) {
+            setBeats(result.beats || []);
+          } else {
+            console.error("[capture] fetchBeats failed:", result?.error);
+          }
+        } catch (e) {
+          if (!activeRef.current) return;
+          console.error("[capture] fetchBeats failed:", e);
+        }
+      };
+
       useEffect(() => {
         activeRef.current = true;
         fetchProjects();
+        fetchBeats();
         return () => {
           activeRef.current = false;
         };
@@ -978,6 +1074,23 @@ window.__ModuleLoader__.load({
         } catch (e) {
           console.error("[capture] createProject failed:", e);
           alert("创建项目失败：" + String(e?.message ?? e));
+        }
+      };
+
+      // ---- 新建节拍：提交 POST /api/capture/beats，成功后刷新节拍列表并清空表单 ----
+      const handleCreateBeat = async (form) => {
+        try {
+          const result = await createBeat(form);
+          if (result?.ok) {
+            setShowCreateBeatModal(false);
+            setCreateBeatForm({ title: "", summary: "" });
+            await fetchBeats();
+          } else {
+            alert(result?.error || "创建节拍失败");
+          }
+        } catch (e) {
+          console.error("[capture] createBeat failed:", e);
+          alert("创建节拍失败：" + String(e?.message ?? e));
         }
       };
 
@@ -1041,6 +1154,12 @@ window.__ModuleLoader__.load({
                     createForm,
                     setCreateForm,
                     onCreateProject: handleCreateProject,
+                    showCreateBeatModal,
+                    setShowCreateBeatModal,
+                    createBeatForm,
+                    setCreateBeatForm,
+                    onCreateBeat: handleCreateBeat,
+                    beats,
                   }),
                 ],
               ),
