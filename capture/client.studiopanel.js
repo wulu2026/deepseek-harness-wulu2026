@@ -41,7 +41,7 @@ window.__ModuleLoader__.load({
       });
       return safeJson(res);
     }
-    async function fetchBeats() {
+    async function fetchBeatsAPI() {
       const res = await fetch(`${BASE}/beats`, { credentials: "same-origin" });
       return safeJson(res);
     }
