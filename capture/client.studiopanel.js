@@ -41,20 +41,6 @@ window.__ModuleLoader__.load({
       });
       return safeJson(res);
     }
-    async function fetchBeatsAPI() {
-      const res = await fetch(`${BASE}/beats`, { credentials: "same-origin" });
-      return safeJson(res);
-    }
-    async function createBeat(body) {
-      const res = await fetch(`${BASE}/beats`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body ?? {}),
-      });
-      return safeJson(res);
-    }
-
     // ---- TopBar（顶部栏，内联）----
     function TopBar({ linkOn, onToggleLink }) {
       return h(
@@ -99,7 +85,7 @@ window.__ModuleLoader__.load({
     }
 
     // ---- LeftPanel（左侧区，内联）----
-    function LeftPanel({ projects, selectedProjectId, onSelectProject, activeTab, onTabChange, showCreateModal, setShowCreateModal, createForm, setCreateForm, onCreateProject, showCreateBeatModal, setShowCreateBeatModal, createBeatForm, setCreateBeatForm, onCreateBeat, beats }) {
+    function LeftPanel({ projects, selectedProjectId, onSelectProject, activeTab, onTabChange, showCreateModal, setShowCreateModal, createForm, setCreateForm, onCreateProject, showCreateBeatModal, setShowCreateBeatModal, createBeatForm, setCreateBeatForm, onCreateBeat, beats, selectedBeatId, setSelectedBeatId }) {
       const handleTabSwitch = (tab) => {
         if (typeof onTabChange === "function") onTabChange(tab);
       };
@@ -432,7 +418,11 @@ window.__ModuleLoader__.load({
             { style: { display: "flex", flexDirection: "column", gap: 0 } },
             projects.map((p) => {
               const selected = selectedProjectId === p.id;
-              const projectBeats = beats.filter((b) => b.projectId === p.id);
+              // 4.2 阶段 Mock：projectId === null 的节拍展示在当前选中项目下；
+              // Host beats API 补齐后改为按 projectId 严格过滤并持久化。
+              const projectBeats = beats.filter(
+                (b) => b.projectId === p.id || b.projectId === null,
+              );
               return h("div", { key: p.id, style: { marginBottom: "8px" } }, [
                 h(ProjectRow, {
                   key: p.id,
@@ -462,8 +452,23 @@ window.__ModuleLoader__.load({
                             },
                             onClick: () => setSelectedBeatId(beat.id),
                           }, [
-                            h("span", { style: { fontSize: 12, color: "var(--dsw-alias-fg-default, #111)" } }, beat.title),
+                            h("span", { style: { width: "20px", textAlign: "center", fontSize: 11, color: "var(--dsw-alias-fg-muted, #888)" } }, beat.index),
+                            h("span", { style: { flex: 1, minWidth: 0, fontSize: 12, color: "var(--dsw-alias-fg-default, #111)", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" } }, beat.title),
                             h("span", { style: { fontSize: 11, color: "var(--dsw-alias-fg-muted, #888)" } }, beat.summary || ""),
+                            h(
+                              "span",
+                              {
+                                style: {
+                                  display: "inline-block",
+                                  padding: "2px 6px",
+                                  borderRadius: "4px",
+                                  background: beat.status === "done" ? "#eef6ff" : beat.status === "pending" ? "#f5f5f5" : "#fff3cd",
+                                  color: beat.status === "done" ? "#0066cc" : beat.status === "pending" ? "#888" : "#856404",
+                                  fontSize: 10,
+                                },
+                              },
+                              beat.status === "done" ? "完成" : beat.status === "pending" ? "排队" : "待审核",
+                            ),
                           ]))
                         : h("div", { style: { fontSize: 12, color: "var(--dsw-alias-fg-muted, #888)" } }, "暂无节拍"),
                     ),
@@ -740,14 +745,59 @@ window.__ModuleLoader__.load({
         ],
       );
     }
-    function RightBoard({ chapter, chapters, shots, onChapterChange }) {
+    function RightBoard({ chapter, chapters, shots, beats, selectedBeatId, setSelectedBeatId, onChapterChange }) {
       const currentChapter = chapters.find((c) => c.title === chapter) || chapters[0];
+      const selectedBeat = beats.find((b) => b.id === selectedBeatId);
       const [selectedShotId, setSelectedShotId] = useState(null);
-      return h(
-        "div",
-        { style: { display: "flex", flexDirection: "column", gap: "12px" } },
-        [
-          // 右侧故事板顶部章节选择器（阶段 1 扁平结构不强制分章，已隐藏）
+
+      // 节拍状态徽章（与 LeftPanel 保持一致）
+      const beatStatusStyle = (status) => ({
+        done: { bg: "#eef6ff", color: "#0066cc" },
+        pending: { bg: "#f5f5f5", color: "#888" },
+        review: { bg: "#fff3cd", color: "#856404" },
+      }[status] || { bg: "#f5f5f5", color: "#888" });
+
+      const statusChip = (status) => {
+        const style = beatStatusStyle(status);
+        return h(
+          "span",
+          {
+            style: {
+              display: "inline-block",
+              padding: "2px 8px",
+              borderRadius: "4px",
+              background: style.bg,
+              color: style.color,
+              fontSize: 11,
+            },
+          },
+          status === "done" ? "完成" : status === "pending" ? "排队" : "待审核",
+        );
+      };
+
+      const children = [];
+
+      if (selectedBeatId) {
+        // 节拍详情模式（4.2：选中节拍后显示序号、标题、摘要、正文、状态）
+        children.push(
+          h(CollapsibleSection, { title: "节拍详情" }, [
+            h("a", {
+              style: { fontSize: 12, color: "var(--dsw-alias-accent-default, #0066cc)", cursor: "pointer", marginBottom: "8px", display: "inline-block" },
+              onClick: () => { if (typeof setSelectedBeatId === "function") setSelectedBeatId(null); },
+            }, "← 返回项目概览"),
+            h("h4", { style: { margin: "0 0 6px 0", fontSize: 13, color: "var(--dsw-alias-fg-default, #111)" } }, selectedBeat?.title || "未命名节拍"),
+            h("div", { style: { fontSize: 13, color: "var(--dsw-alias-fg-default, #111)", marginBottom: "4px" } }, "序号：" + (selectedBeat?.index ?? "—")),
+            h("div", { style: { fontSize: 13, color: "var(--dsw-alias-fg-default, #111)", marginBottom: "4px" } }, "摘要："),
+            h("p", { style: { margin: "0 0 8px 0", fontSize: 13, color: "var(--dsw-alias-fg-muted, #888)" } }, selectedBeat?.summary || "暂无摘要。"),
+            h("div", { style: { fontSize: 13, color: "var(--dsw-alias-fg-default, #111)", marginBottom: "4px" } }, "正文（扩写）："),
+            h("p", { style: { margin: "0 0 0 0", fontSize: 13, color: "var(--dsw-alias-fg-muted, #888)" } }, selectedBeat?.content || "暂无正文内容。"),
+            h("div", { style: { marginTop: "8px", fontSize: 13, color: "var(--dsw-alias-fg-default, #111)" } }, "状态："),
+            statusChip(selectedBeat?.status),
+          ])
+        );
+      } else {
+        // 项目级信息模式
+        children.push(
           h(CollapsibleSection, { title: "故事大纲 / 剧情摘要" }, [
             // 章节标题
             h("h4", { style: { margin: "0 0 6px 0", fontSize: 13, color: "var(--dsw-alias-fg-default, #111)" } }, currentChapter?.title || chapter || "第 1 章"),
@@ -888,7 +938,13 @@ window.__ModuleLoader__.load({
               ),
             ),
           ]),
-        ],
+        );
+      }
+
+      return h(
+        "div",
+        { style: { display: "flex", flexDirection: "column", gap: "12px" } },
+        children,
       );
     }
 
@@ -970,7 +1026,7 @@ window.__ModuleLoader__.load({
       const [beats, setBeats] = useState([
         {
           id: "beat-1",
-          projectId: "proj-1",
+          projectId: null,
           index: 1,
           title: "节拍 1：发现遗迹",
           summary: "主角发现神秘遗迹，踏上寻宝之旅。",
@@ -978,7 +1034,7 @@ window.__ModuleLoader__.load({
         },
         {
           id: "beat-2",
-          projectId: "proj-1",
+          projectId: null,
           index: 2,
           title: "节拍 2：地下密室",
           summary: "主角深入遗迹内部，揭开历史真相。",
@@ -986,7 +1042,7 @@ window.__ModuleLoader__.load({
         },
         {
           id: "beat-3",
-          projectId: "proj-1",
+          projectId: null,
           index: 3,
           title: "节拍 3：宝藏之谜",
           summary: "主角找到最终宝藏，故事圆满结束。",
@@ -1032,31 +1088,18 @@ window.__ModuleLoader__.load({
         }
       };
 
-      const fetchBeats = async () => {
-        try {
-          const result = await fetchBeatsAPI();
-          if (!activeRef.current) return;
-          if (result?.ok) {
-            setBeats(result.beats || []);
-          } else {
-            console.error("[capture] fetchBeats failed:", result?.error);
-          }
-        } catch (e) {
-          if (!activeRef.current) return;
-          console.error("[capture] fetchBeats failed:", e);
-        }
-      };
-
       useEffect(() => {
         activeRef.current = true;
         fetchProjects();
-        fetchBeats();
         return () => {
           activeRef.current = false;
         };
       }, []);
 
-      const handleSelectProject = (id) => { setSelectedProjectId(id); };
+      const handleSelectProject = (id) => {
+        setSelectedProjectId(id);
+        setSelectedBeatId(null);
+      };
       const handleTabChange = (tab) => { setActiveTab(tab); };
       const handleChapterChange = (nextChapter) => { setChapter(nextChapter); };
 
@@ -1077,21 +1120,25 @@ window.__ModuleLoader__.load({
         }
       };
 
-      // ---- 新建节拍：提交 POST /api/capture/beats，成功后刷新节拍列表并清空表单 ----
-      const handleCreateBeat = async (form) => {
-        try {
-          const result = await createBeat(form);
-          if (result?.ok) {
-            setShowCreateBeatModal(false);
-            setCreateBeatForm({ title: "", summary: "" });
-            await fetchBeats();
-          } else {
-            alert(result?.error || "创建节拍失败");
-          }
-        } catch (e) {
-          console.error("[capture] createBeat failed:", e);
-          alert("创建节拍失败：" + String(e?.message ?? e));
-        }
+      // ---- 新建节拍：更新本地 Mock 列表 ----
+      const handleCreateBeat = (form) => {
+        const projectBeats = beats.filter(
+          (beat) =>
+            beat.projectId === selectedProjectId ||
+            (beat.projectId === null && selectedProjectId === state.projects[0]?.id),
+        );
+        const beat = {
+          id: crypto.randomUUID(),
+          projectId: selectedProjectId,
+          index: projectBeats.reduce((max, item) => Math.max(max, item.index || 0), 0) + 1,
+          title: form.title.trim(),
+          summary: form.summary.trim(),
+          status: "pending",
+        };
+        setBeats((current) => [...current, beat]);
+        setSelectedBeatId(beat.id);
+        setShowCreateBeatModal(false);
+        setCreateBeatForm({ title: "", summary: "" });
       };
 
       if (state.loading) {
@@ -1160,6 +1207,8 @@ window.__ModuleLoader__.load({
                     setCreateBeatForm,
                     onCreateBeat: handleCreateBeat,
                     beats,
+                    selectedBeatId,
+                    setSelectedBeatId,
                   }),
                 ],
               ),
@@ -1174,7 +1223,15 @@ window.__ModuleLoader__.load({
                     padding: "12px",
                   },
                 },
-                [h(RightBoard, { chapter, chapters, shots, onChapterChange: handleChapterChange })],
+                [h(RightBoard, {
+                  chapter,
+                  chapters,
+                  shots,
+                  beats,
+                  selectedBeatId,
+                  setSelectedBeatId,
+                  onChapterChange: handleChapterChange,
+                })],
               ),
             ],
           ),

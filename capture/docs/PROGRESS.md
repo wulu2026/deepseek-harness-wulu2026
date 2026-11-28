@@ -59,7 +59,7 @@
 ## 4. 下一步（按优先级）
 
 1. **客户端模块化重构**：按 `05-TECH-IMPLEMENTATION.md` §4.2 把 `client.js` 拆分为入口工厂 + `client.studiopanel.js` 包内动态 chunk（自包含 TopBar / LeftPanel / RightBoard / StudioPanel 及 API 封装），`client.js` 只做组件拼装与槽位注册。包内动态 chunk 使用包根 `client.studiopanel.js` 命名并通过 `require.async()` 加载（ADR-022）。（已完成）
-2. **阶段 1 UI 扩展实现（MVP：项目 → 节拍表 → 导出）**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.1—8.1 均已完成；子任务 4.2（节拍表 UI：左侧节拍列表 + 右侧节拍详情）和 9.1（导出 Markdown：左侧项目列表“导出”按钮）待实现，UI 壳先于 Host API 绑定，章节/镜头/资产先用本地 Mock 数据。（部分完成）
+2. **阶段 1 UI 扩展实现（MVP：项目 → 节拍表 → 导出）**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.1—8.1 均已完成；子任务 4.2（节拍表 UI：左侧节拍列表 + 右侧节拍详情）已完成（Mock 阶段，Host beats API 待补齐后切换）；子任务 9.1（导出 Markdown：左侧项目列表“导出”按钮）待实现，UI 壳先于 Host API 绑定，章节/镜头/资产先用本地 Mock 数据。（部分完成）
 3. **S3 智能体预设可用性技术验证**（阻塞智能体感知 `capture.*` 工具）。
 4. **S4 作业服务技术验证**（阻塞长生成进度）。
 5. **S5 媒体提供商技术验证**（可与阶段 1 并行，但先做探测）。
