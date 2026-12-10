@@ -41,6 +41,41 @@ window.__ModuleLoader__.load({
       });
       return safeJson(res);
     }
+    // ---- 导出 Markdown（9.1 阶段）：客户端生成 Markdown，浏览器直接下载，Host 不新增导出路由（见 ADR-024）----
+    function buildProjectMarkdown(project, beats) {
+      const name = project.name || "未命名项目";
+      const genre = project.genre || "无类型";
+      const logline = project.logline || "";
+      const createdAt = project.createdAt ? new Date(project.createdAt).toLocaleString() : "";
+      const sortedBeats = [...(beats || [])].sort((a, b) => (a.index || 0) - (b.index || 0));
+      const statusLabel = (status) => {
+        if (status === "done") return "完成";
+        if (status === "pending") return "排队";
+        if (status === "review") return "待审核";
+        return status || "—";
+      };
+      const lines = [];
+      lines.push(`# ${name}`);
+      lines.push("");
+      lines.push(`- 类型：${genre}`);
+      lines.push(`- 一句话梗概：${logline}`);
+      lines.push(`- 创建时间：${createdAt}`);
+      lines.push(`- 节拍数：${sortedBeats.length}`);
+      lines.push("");
+      lines.push("## 节拍表");
+      lines.push("");
+      if (sortedBeats.length === 0) {
+        lines.push("暂无节拍。");
+      } else {
+        lines.push("| 序号 | 标题 | 摘要 | 状态 |");
+        lines.push("|---|---|---|---|");
+        for (const beat of sortedBeats) {
+          lines.push(`| ${beat.index ?? ""} | ${beat.title || ""} | ${beat.summary || ""} | ${statusLabel(beat.status)} |`);
+        }
+      }
+      lines.push("");
+      return lines.join("\n");
+    }
     // ---- TopBar（顶部栏，内联）----
     function TopBar({ linkOn, onToggleLink }) {
       return h(
@@ -85,7 +120,7 @@ window.__ModuleLoader__.load({
     }
 
     // ---- LeftPanel（左侧区，内联）----
-    function LeftPanel({ projects, selectedProjectId, onSelectProject, activeTab, onTabChange, showCreateModal, setShowCreateModal, createForm, setCreateForm, onCreateProject, showCreateBeatModal, setShowCreateBeatModal, createBeatForm, setCreateBeatForm, onCreateBeat, beats, selectedBeatId, setSelectedBeatId }) {
+    function LeftPanel({ projects, selectedProjectId, onSelectProject, activeTab, onTabChange, showCreateModal, setShowCreateModal, createForm, setCreateForm, onCreateProject, showCreateBeatModal, setShowCreateBeatModal, createBeatForm, setCreateBeatForm, onCreateBeat, beats, selectedBeatId, setSelectedBeatId, onExportProject }) {
       const handleTabSwitch = (tab) => {
         if (typeof onTabChange === "function") onTabChange(tab);
       };
@@ -476,6 +511,10 @@ window.__ModuleLoader__.load({
                       onClick: () => setShowCreateBeatModal(true),
                       variant: "primary",
                     }, "+ 新建节拍"),
+                    typeof onExportProject === "function" && h(Button, {
+                      onClick: () => onExportProject(p),
+                      variant: "secondary",
+                    }, "导出 Markdown"),
                   ],
                 ) : null,
               ]);
@@ -1141,6 +1180,32 @@ window.__ModuleLoader__.load({
         setCreateBeatForm({ title: "", summary: "" });
       };
 
+      // ---- 导出 Markdown（9.1 阶段）：客户端生成 Markdown，浏览器直接下载 ----
+      const handleExportProject = (project) => {
+        try {
+          const projectBeats = beats.filter(
+            (b) => b.projectId === project.id || b.projectId === null,
+          );
+          const markdown = buildProjectMarkdown(project, projectBeats);
+          const safeName = String(project.name || "project")
+            .replace(/[^a-z0-9\u4e00-\u9fa5_-]/gi, "_")
+            .slice(0, 60) || "project";
+          const date = new Date().toISOString().slice(0, 10);
+          const blob = new Blob([markdown], { type: "text/markdown; charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `capture-${safeName}-${date}.md`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        } catch (e) {
+          console.error("[capture] export project failed:", e);
+          alert("导出 Markdown 失败：" + String(e?.message ?? e));
+        }
+      };
+
       if (state.loading) {
         return h("div", { style: { padding: "16px", color: "var(--dsw-alias-fg-muted, #888)", textAlign: "center" } }, "加载中…");
       }
@@ -1206,6 +1271,7 @@ window.__ModuleLoader__.load({
                     createBeatForm,
                     setCreateBeatForm,
                     onCreateBeat: handleCreateBeat,
+                    onExportProject: handleExportProject,
                     beats,
                     selectedBeatId,
                     setSelectedBeatId,

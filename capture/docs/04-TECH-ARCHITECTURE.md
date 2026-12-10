@@ -216,5 +216,5 @@ Capture 是 DeepSeek Harness (DSH) 的一个 **bundle 插件**，面向作家/�
 
 - 槽位：`sidebar.workspaces.session.menu.item`、`rightbar` / `sidebar.right.pane.tab`（已注册框架，右侧侧边栏工作区页面，随窗口缩放）、`settings.general.item`、`conversation.input.dock`。
 - 工具：`capture_project.get/update/delete`、`capture_chapter.*`、`capture_shot.*`、`capture_asset.*`、`capture_propose_change`、`capture_apply_proposal` 等。
-- 路由：`GET /api/capture/projects/:id/state`、`POST /api/capture/chapters`、`POST /api/capture/shots`、`POST /api/capture/assets`、`POST /api/capture/generations`、`GET /api/capture/generations/:id`、`POST /api/capture/trailers`、`POST /api/capture/exports`。
+- 路由：`GET /api/capture/projects/:id/state`、`POST /api/capture/chapters`、`POST /api/capture/shots`、`POST /api/capture/assets`、`POST /api/capture/generations`、`GET /api/capture/generations/:id`、`POST /api/capture/trailers`、`POST /api/capture/exports`（阶段 1 导出由客户端直接生成 Markdown 并浏览器下载，该路由留待阶段 1+/2 与持久化节拍数据打通时再实现）。
 - 提示词：`ctx.systemPrompt.section({ name: "capture", order: 100, text })`。

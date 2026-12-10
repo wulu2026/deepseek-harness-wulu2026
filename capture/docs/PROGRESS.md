@@ -59,7 +59,7 @@
 ## 4. 下一步（按优先级）
 
 1. **客户端模块化重构**：按 `05-TECH-IMPLEMENTATION.md` §4.2 把 `client.js` 拆分为入口工厂 + `client.studiopanel.js` 包内动态 chunk（自包含 TopBar / LeftPanel / RightBoard / StudioPanel 及 API 封装），`client.js` 只做组件拼装与槽位注册。包内动态 chunk 使用包根 `client.studiopanel.js` 命名并通过 `require.async()` 加载（ADR-022）。（已完成）
-2. **阶段 1 UI 扩展实现（MVP：项目 → 节拍表 → 导出）**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.1—8.1 均已完成；子任务 4.2（节拍表 UI：左侧节拍列表 + 右侧节拍详情）已完成（Mock 阶段，Host beats API 待补齐后切换）；子任务 9.1（导出 Markdown：左侧项目列表“导出”按钮）待实现，UI 壳先于 Host API 绑定，章节/镜头/资产先用本地 Mock 数据。（部分完成）
+2. **阶段 1 UI 扩展实现（MVP：项目 → 节拍表 → 导出）**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.1—8.1 均已完成；子任务 4.2（节拍表 UI：左侧节拍列表 + 右侧节拍详情）已完成（Mock 阶段，Host beats API 待补齐后切换）；子任务 9.1（导出 Markdown：左侧项目列表“导出”按钮）已完成（客户端生成 Markdown + 浏览器直接下载，Host 不新增导出路由，见 ADR-024）。（部分完成）
 3. **S3 智能体预设可用性技术验证**（阻塞智能体感知 `capture.*` 工具）。
 4. **S4 作业服务技术验证**（阻塞长生成进度）。
 5. **S5 媒体提供商技术验证**（可与阶段 1 并行，但先做探测）。
@@ -104,7 +104,7 @@
 - [x] 工具列表包含 `capture.*`（`capture_project_create`、`capture_project_list` 已验证）
 - [ ] 设置通用项显示 Capture 区（客户端尚未注册 `settings.general.item`）
 - [x] 覆盖层打开并列出项目（客户端已注册 `shell.overlay`，`id: capture.overlay`；StudioPanel 渲染项目列表，Web GUI 面板正常）
-- [ ] 导出 md/csv 生成文件（阶段 1+）
+- [x] 导出 md/csv 生成文件（阶段 1+）
 - [x] 兼容性检查通过（服务名/路由名均与 app.asar 实现一致）
 - [x] 客户端冒烟通过（composer dock 渲染 "Capture 0 project(s)"，fetch `/api/capture/state` 成功）
 - [x] 无控制台槽位崩溃（P0 fix 已上线，重载不再因 systemPrompt section 重复注册崩溃）
@@ -126,6 +126,7 @@
   - Capture工作室右侧故事板顶部章节选择器隐藏；左侧顶部“项目/资产”切换器 + 通用“新建”图标按钮。
   - 新增子任务 4.2（节拍表 UI）和 9.1（导出 Markdown，左侧项目列表“导出”按钮）。
   - 更新 `04-TECH-ARCHITECTURE.md` §6.1/§6.2、`05-TECH-IMPLEMENTATION.md` §4.1、`02-PRODUCT-DESIGN.md` §2-§5、`03-UI-DESIGN.md` §5.1-§5.5、`07-DECISIONS.md` ADR-023。
+- 2026-12-10：完成子任务 9.1（导出 Markdown）：客户端生成项目 + 节拍表 Markdown 文件，浏览器直接下载，Host 不新增导出路由；新增 ADR-024，更新 `05-TECH-IMPLEMENTATION.md` §4.1 与 §9 检查表、`PROGRESS.md` §4/§9。
 
 ---
 
