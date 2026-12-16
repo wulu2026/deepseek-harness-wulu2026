@@ -190,6 +190,27 @@ Capture 是 DeepSeek Harness (DSH) 的一个 **bundle 插件**，面向作家/�
 - 会话可以分叉项目 → 新 projectId（插件存储中深拷贝）或“分支”指针。每个会话的插件存储变更记录为 Operation 记录（日志），以便撤销可用。
 - 生成结果在聊天中作为插件记录引用；避免新增会话事件类型（实践 #16 说不要追加 `type: new`）。改用现有 `assistant/message` + `tool/result` 事件；在主机存储 Generation 数据库行。智能体通过工具结果看到。
 
+### 6.5 节拍数据分层架构
+
+节拍数据分三张表彻底分开存储，禁止混用：
+
+| 表名 | 用途 | 数据来源 | 可修改 | projectId |
+|------|------|---------|--------|-----------|
+| `beats_theory` | 公网接口拉取的节拍理论数据 | Host 代理抓取 `catslinc.com` | 否（仅 Host 写入，客户端只读） | null |
+| `beats_theory_default` | 节拍理论数据的本地兜底 | Host 启动种子 / 接口更新时同步 | 否（仅 Host 初始化或更新） | null |
+| `beats_data` | 用户在具体项目下的真实节拍，支持增删改 | 用户通过客户端操作 | 是（客户端可增删改） | 绑定具体 `projectId` |
+
+**版本管理**：
+- 引入 `CURRENT_THEORY_VERSION` 作为代码中唯一使用的当前生效版本号；开发时 `CURRENT_THEORY_VERSION = CURRENT_THEORY_VERSION_DEV`（`"1.0.0-dev"`），上线时改为 `CURRENT_THEORY_VERSION_RELEASE`。
+- `beats_theory_default` 版本 = `CURRENT_THEORY_VERSION`；`beats_theory` 版本取 `catslinc.com` 接口返回值；`beats_data` 新增 `source_version` 字段记录创建项目时依据的 theory 版本号。
+- 版本比较：仅当 `beats_theory_default` 表版本 `< CURRENT_THEORY_VERSION` 时重新种子；同版本号下正式版覆盖开发版；`FORCE_UPDATE_DEFAULT`（通过 `cordis.yml` config 动态控制，初始值 `false`）为 `true` 时强制重新种子。
+
+**数据更新**：Host 启动后异步拉取 `catslinc.com` 接口；若接口返回版本高于 `beats_theory_default`，则更新 `beats_theory_default`；若接口无 `version` 字段，打印 Host 日志，Debug 版下弹窗提示。
+
+**创建项目导入优先级**：`beats_theory`（接口版本） > `beats_theory_default` > Host 内存硬编码兜底。用户已有真实数据保持不变，不自动升级。
+
+**接口预留**：`GET /api/capture/beats/theory?version=xxx` 支持拉取指定版本（当前第一期暂无历史数据）。
+
 ---
 
 ## 7. 安全与隐私
@@ -216,5 +237,6 @@ Capture 是 DeepSeek Harness (DSH) 的一个 **bundle 插件**，面向作家/�
 
 - 槽位：`sidebar.workspaces.session.menu.item`、`rightbar` / `sidebar.right.pane.tab`（已注册框架，右侧侧边栏工作区页面，随窗口缩放）、`settings.general.item`、`conversation.input.dock`。
 - 工具：`capture_project.get/update/delete`、`capture_chapter.*`、`capture_shot.*`、`capture_asset.*`、`capture_propose_change`、`capture_apply_proposal` 等。
-- 路由：`GET /api/capture/projects/:id/state`、`POST /api/capture/chapters`、`POST /api/capture/shots`、`POST /api/capture/assets`、`POST /api/capture/generations`、`GET /api/capture/generations/:id`、`POST /api/capture/trailers`、`POST /api/capture/exports`（阶段 1 导出由客户端直接生成 Markdown 并浏览器下载，该路由留待阶段 1+/2 与持久化节拍数据打通时再实现）。
+- 路由：`GET /api/capture/projects/:id/state`、`POST /api/capture/chapters`、`POST /api/capture/shots`、`POST /api/capture/assets`、`POST /api/capture/generations`、`GET /api/capture/generations/:id`、`POST /api/capture/trailers`、`POST /api/capture/exports`（阶段 1 导出由客户端直接生成 Markdown 并浏览器下载，该路由留待阶段 1+/2 与持久化节拍数据打通时再实现）；`GET /api/capture/beats/theory`、`GET /api/capture/beats/theory?version=xxx`、`GET /api/capture/beats/default`、`GET /api/capture/beats/data`、`POST /api/capture/beats/data`、`PUT /api/capture/beats/data/:id`、`DELETE /api/capture/beats/data/:id`、`POST /api/capture/beats/sync-theory`（阶段 1+ 节拍理论数据与真实数据路由）。
+- 工具：`capture_project.get/update/delete`、`capture_chapter.*`、`capture_shot.*`、`capture_asset.*`、`capture_propose_change`、`capture_apply_proposal`、`capture_beats_list`、`capture_beats_create`、`capture_beats_update`、`capture_beats_delete`、`capture_beats_sync_theory` 等。
 - 提示词：`ctx.systemPrompt.section({ name: "capture", order: 100, text })`。

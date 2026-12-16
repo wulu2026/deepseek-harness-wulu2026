@@ -59,12 +59,12 @@
 ## 4. 下一步（按优先级）
 
 1. **客户端模块化重构**：按 `05-TECH-IMPLEMENTATION.md` §4.2 把 `client.js` 拆分为入口工厂 + `client.studiopanel.js` 包内动态 chunk（自包含 TopBar / LeftPanel / RightBoard / StudioPanel 及 API 封装），`client.js` 只做组件拼装与槽位注册。包内动态 chunk 使用包根 `client.studiopanel.js` 命名并通过 `require.async()` 加载（ADR-022）。（已完成）
-2. **阶段 1 UI 扩展实现（MVP：项目 → 节拍表 → 导出）**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.1—8.1 均已完成；子任务 4.2（节拍表 UI：左侧节拍列表 + 右侧节拍详情）已完成（Mock 阶段，Host beats API 待补齐后切换）；子任务 9.1（导出 Markdown：左侧项目列表“导出”按钮）已完成（客户端生成 Markdown + 浏览器直接下载，Host 不新增导出路由，见 ADR-024）。（部分完成）
+2. **阶段 1 UI 扩展实现（MVP：项目 → 节拍表 → 导出）**：按 `05-TECH-IMPLEMENTATION.md` §4.1 子任务顺序，子任务 1.1—8.1 均已完成；子任务 4.2（节拍表 UI：左侧节拍列表 + 右侧节拍详情）已完成（Mock 阶段，Host beats API 待补齐后切换）；子任务 9.1（导出 Markdown：左侧项目列表“导出”按钮）已完成（客户端生成 Markdown + 浏览器直接下载，Host 不新增导出路由，见 ADR-024）；子任务 1.1-1.3（节拍数据层 / 节拍接口 / 新建项目导入节拍）方案已确认（见 ADR-025），待实现。（部分完成）
 3. **S3 智能体预设可用性技术验证**（阻塞智能体感知 `capture.*` 工具）。
 4. **S4 作业服务技术验证**（阻塞长生成进度）。
 5. **S5 媒体提供商技术验证**（可与阶段 1 并行，但先做探测）。
-6. **阶段 1 Host 扩展实现**：节拍 CRUD 工具 + `/api/capture/beats` 路由、导出路由；随后把 UI Mock 数据切换为同源 `fetch` 调用。
-7. **ADR 锁定**（001—014 已列，012 已由 S2/Q4 确认；新增 016—023 已锁定）。
+6. **阶段 1 Host 扩展实现**：节拍数据层（`beats_theory`、`beats_theory_default`、`beats_data` 三张表）、节拍 CRUD 工具 + `/api/capture/beats/*` 路由；随后把 UI Mock 数据切换为同源 `fetch` 调用（见 ADR-025）。
+7. **ADR 锁定**（001—014 已列，012 已由 S2/Q4 确认；新增 016—025 已锁定）。
 8. **宿主/客户端冒烟 + 兼容性检查**（`tests/` 三个脚本尚未创建）。
 9. **首次安装 + 在 DSH Web 中验证能力**（已通过，见 §2 末）。
 
@@ -105,6 +105,9 @@
 - [ ] 设置通用项显示 Capture 区（客户端尚未注册 `settings.general.item`）
 - [x] 覆盖层打开并列出项目（客户端已注册 `shell.overlay`，`id: capture.overlay`；StudioPanel 渲染项目列表，Web GUI 面板正常）
 - [x] 导出 md/csv 生成文件（阶段 1+）
+- [ ] 节拍数据层：`beats_theory`、`beats_theory_default`、`beats_data` 三张表 + 种子兜底 + 版本比较 + 强制更新（见 ADR-025）
+- [ ] 节拍接口：`GET /api/capture/beats/theory`、`GET /api/capture/beats/default`、`GET /api/capture/beats/data`、`POST /api/capture/beats/data`、`PUT /api/capture/beats/data/:id`、`DELETE /api/capture/beats/data/:id`、`POST /api/capture/beats/sync-theory`
+- [ ] 新建项目导入节拍：按优先级（`beats_theory` > `beats_theory_default` > 硬编码兜底）导入 15 个节拍
 - [x] 兼容性检查通过（服务名/路由名均与 app.asar 实现一致）
 - [x] 客户端冒烟通过（composer dock 渲染 "Capture 0 project(s)"，fetch `/api/capture/state` 成功）
 - [x] 无控制台槽位崩溃（P0 fix 已上线，重载不再因 systemPrompt section 重复注册崩溃）
@@ -127,6 +130,7 @@
   - 新增子任务 4.2（节拍表 UI）和 9.1（导出 Markdown，左侧项目列表“导出”按钮）。
   - 更新 `04-TECH-ARCHITECTURE.md` §6.1/§6.2、`05-TECH-IMPLEMENTATION.md` §4.1、`02-PRODUCT-DESIGN.md` §2-§5、`03-UI-DESIGN.md` §5.1-§5.5、`07-DECISIONS.md` ADR-023。
 - 2026-12-10：完成子任务 9.1（导出 Markdown）：客户端生成项目 + 节拍表 Markdown 文件，浏览器直接下载，Host 不新增导出路由；新增 ADR-024，更新 `05-TECH-IMPLEMENTATION.md` §4.1 与 §9 检查表、`PROGRESS.md` §4/§9。
+- 2026-12-16：确认节拍数据方案（见 ADR-025）：三张表分离（`beats_theory`、`beats_theory_default`、`beats_data`），版本管理体系（`CURRENT_THEORY_VERSION` / `DEV` / `RELEASE`），强制更新开关（`FORCE_UPDATE_DEFAULT` 通过 `cordis.yml` config 控制），Host 启动先种子兜底再异步拉取理论数据，创建项目导入优先级 `beats_theory` > `beats_theory_default` > 硬编码兜底；更新 `04-TECH-ARCHITECTURE.md` §6.5/§10、`05-TECH-IMPLEMENTATION.md` §4.1/§9/§10、`07-DECISIONS.md` ADR-025、`PROGRESS.md` §4/§9。
 
 ---
 

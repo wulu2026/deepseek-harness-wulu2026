@@ -169,6 +169,14 @@ StudioPanel（页面容器，持有全局状态）
 
 `rightbar` / `sidebar.right.pane.tab` 的开关机制已由 S2/Q4 确认：通过 `sidebar.panellist` 点击 `sidebarRight.openTab("capture")` 打开右侧 Capture工作室页面，中间对话框保持可见，右侧侧边栏随 DSH 窗口缩放（ADR-012）。
 
+### 4.3 节拍数据与接口子任务（阶段 1 数据层）
+
+| 子任务 | 归属步骤 | 内容 | 状态 |
+|---|---|---|---|
+| 1.1 | 9 | 节拍数据层：Host 三张表（`beats_theory`、`beats_theory_default`、`beats_data`）操作；种子兜底、版本比较、强制更新、接口同步逻辑 | 待定 |
+| 1.2 | 9 | 节拍接口：Host 代理路由（`GET /api/capture/beats/theory`、`GET /api/capture/beats/default`、`GET /api/capture/beats/data`、`POST /api/capture/beats/data`、`PUT /api/capture/beats/data/:id`、`DELETE /api/capture/beats/data/:id`、`POST /api/capture/beats/sync-theory`）+ 客户端同源 `fetch` | 待定 |
+| 1.3 | 9 | 新建项目导入节拍：创建项目后自动按优先级（`beats_theory` > `beats_theory_default` > 硬编码兜底）导入 15 个节拍到 `beats_data` | 待定 |
+
 ---
 
 ## 5. 阶段 2+ 预留实现
@@ -294,6 +302,13 @@ export class MediaProvider {
 |---|---|---|
 | GET | `/api/capture/state` | `{ ok: true, projects: [{id, name, genre, createdAt}] }` |
 | POST | `/api/capture/projects` | body `{ name, genre?, logline? }` → `{ ok: true, project: {...} }` 或 `{ ok: false, error: "INVALID_PROJECT_NAME", message }` |
+| GET | `/api/capture/beats/theory` | 返回 `beats_theory` 全部记录；支持 `?version=xxx` 拉取指定版本 |
+| GET | `/api/capture/beats/default` | 返回 `beats_theory_default` 全部记录 |
+| GET | `/api/capture/beats/data` | 返回 `beats_data`，支持 `?projectId=xxx` 过滤 |
+| POST | `/api/capture/beats/data` | 创建一条真实节拍，绑定 `projectId`，记录 `source_version` |
+| PUT | `/api/capture/beats/data/:id` | 更新一条真实节拍 |
+| DELETE | `/api/capture/beats/data/:id` | 删除一条真实节拍 |
+| POST | `/api/capture/beats/sync-theory` | 触发 Host 实时拉取 `catslinc.com` 并更新 `beats_theory` |
 
 所有路由：method gate（非匹配返回 405）、trust gate（跨站/Origin null 拒绝）、JSON body 解析失败返回 400 `invalid-json-body`、异常统一返回 500 `CaptureInternalError`。
 
@@ -335,6 +350,9 @@ const CaptureSpec = defineDomain({
     assets: domainTable(passthroughSchema),
     generations: domainTable(passthroughSchema),
     trailers: domainTable(passthroughSchema),
+    beats_theory: domainTable(passthroughSchema),
+    beats_theory_default: domainTable(passthroughSchema),
+    beats_data: domainTable(passthroughSchema),
   },
 });
 
@@ -414,3 +432,9 @@ Client uses same-origin `fetch` with `credentials: "same-origin"`. Every mutatio
 - [x] client `safeJson` + `conversation.composer.dock` slot registration
 - [ ] minimal 8 tool wrappers (phase 1+)
 - [ ] tools-guard deny invalid scope if necessary
+- [ ] domain tables: `beats_theory`, `beats_theory_default`, `beats_data` declared in `CaptureSpec`
+- [ ] host seed `beats_theory_default` on startup (version `CURRENT_THEORY_VERSION`)
+- [ ] host async fetch `catslinc.com` on startup (update `beats_theory`, sync `beats_theory_default` if newer)
+- [ ] routes: `GET /api/capture/beats/theory`, `GET /api/capture/beats/default`, `GET /api/capture/beats/data`, `POST /api/capture/beats/data`, `PUT /api/capture/beats/data/:id`, `DELETE /api/capture/beats/data/:id`, `POST /api/capture/beats/sync-theory`
+- [ ] tools: `capture_beats_list`, `capture_beats_create`, `capture_beats_update`, `capture_beats_delete`, `capture_beats_sync_theory`
+- [ ] client: fetch beats theory/default/data, create project import 15 beats

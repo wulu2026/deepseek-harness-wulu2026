@@ -180,3 +180,17 @@
 - 背景：子任务 9.1 需要在左侧项目列表增加“导出 Markdown”按钮，生成项目基本信息 + 节拍表的 Markdown 文件，由浏览器直接下载。阶段 1 节拍数据为客户端 Mock，Host 存储域仅持久化 `projects` 表，服务端无完整节拍数据可导出。
 - 决策：阶段 1 导出完全在客户端（`client.studiopanel.js` 的 `StudioPanel`）完成：读取已有的 `projects` + `beats` 状态，本地拼接 Markdown 字符串，通过 `Blob` + `URL.createObjectURL` + 隐藏 `<a download>` 触发浏览器下载；**不新增 Host `POST /api/capture/exports` 路由**，不写本地文件，不触碰文件系统。该路由留待阶段 1+/2 与持久化节拍数据打通时再实现。
 - 后果：导出不经过 Host，无服务端持久化；刷新页面后 Mock 节拍重置，导出内容以当前客户端内存状态为准；符合 ADR-010（插件不自建文件树、不直接读写存储文件）和 ADR-021（先 UI 壳再绑 Host API）。
+
+## ADR-025 — 节拍数据结构与版本管理（三张表分离，禁止混用）
+
+- 状态：已接受
+- 日期：2026-12-16
+- 背景：Capture 阶段 1 需要引入节拍（Beat）数据，支持从 `catslinc.com` 接口拉取理论数据，并提供兜底默认数据和用户真实数据三层分离，避免数据污染。
+- 决策：
+  1. **三张表彻底分开**：`beats_theory`（公网接口理论数据）、`beats_theory_default`（兜底默认数据）、`beats_data`（用户真实节拍）。严禁混在一张表。
+  2. **版本管理**：引入 `CURRENT_THEORY_VERSION` 作为代码中唯一使用的当前生效版本号；开发时 `CURRENT_THEORY_VERSION = CURRENT_THEORY_VERSION_DEV`（`"1.0.0-dev"`），上线时改为 `CURRENT_THEORY_VERSION_RELEASE`。`beats_theory_default` 版本 = `CURRENT_THEORY_VERSION`；`beats_theory` 版本取 `catslinc.com` 接口返回值；`beats_data` 新增 `source_version` 字段记录创建项目时依据的 theory 版本号。
+  3. **版本比较**：仅当 `beats_theory_default` 表版本 `< CURRENT_THEORY_VERSION` 时重新种子；同版本号下正式版覆盖开发版；`FORCE_UPDATE_DEFAULT`（通过 `cordis.yml` config 动态控制，初始值 `false`）为 `true` 时强制重新种子。
+  4. **数据更新**：Host 启动后异步拉取 `catslinc.com` 接口；若接口返回版本高于 `beats_theory_default`，则更新 `beats_theory_default`；若接口无 `version` 字段，打印 Host 日志，Debug 版下弹窗提示。
+  5. **创建项目导入优先级**：`beats_theory`（接口版本） > `beats_theory_default` > Host 内存硬编码兜底。用户已有真实数据保持不变，不自动升级。
+  6. **接口预留**：`GET /api/capture/beats/theory?version=xxx` 支持拉取指定版本（当前第一期暂无历史数据）。
+- 后果：Host 需新增只读代理路由供客户端同源 `fetch`；三张表需在 storage domain spec 中声明；阶段 1 暂不引入 Skill / MCP，仅用 `ctx.tools.register` 工具路径。
